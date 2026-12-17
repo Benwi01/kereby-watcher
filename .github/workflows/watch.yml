@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "*/5 * * * *"   # GitHub kører det typisk hvert 5.–15. minut
   workflow_dispatch:
+    inputs:
+      test:
+        description: "Send kun en test-push-besked"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -22,7 +27,7 @@ jobs:
       - name: Tjek for nye boliger
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-        run: python3 watcher.py
+        run: python3 watcher.py ${{ inputs.test && '--test' || '' }}
 
       - name: Gem ændringer
         run: |
