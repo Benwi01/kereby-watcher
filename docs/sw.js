@@ -1,5 +1,5 @@
 // Netværk først (så data altid er friske), cache som reserve når du er offline.
-const CACHE = "boligvagt-v3";
+const CACHE = "boligvagt-v4";
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(["./", "index.html", "manifest.webmanifest", "icon-180.png", "icon-192.png"])));
   self.skipWaiting();
