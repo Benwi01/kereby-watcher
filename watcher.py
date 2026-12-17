@@ -81,8 +81,32 @@ def parse(page):
     return [l for l in listings if l["id"]]
 
 
+AREAS = {"2000": "Frederiksberg", "2100": "Østerbro", "2150": "Nordhavn", "2200": "Nørrebro",
+         "2300": "Amager", "2400": "NV", "2450": "SV", "2500": "Valby", "2900": "Hellerup"}
+
+
+def area(zip_):
+    """Samme områdeinddeling som i appen (docs/index.html)."""
+    try:
+        z = int(zip_)
+    except ValueError:
+        return zip_
+    if 1500 <= z < 1800:
+        return "Vesterbro"
+    if 1800 <= z < 2000:
+        return "Frederiksberg C"
+    if z < 1500:
+        return "Indre By"
+    return AREAS.get(str(z), str(z))
+
+
+FILTER_KEYS = ("max_husleje", "min_vaerelser", "min_m2", "omraader")
+
+
 def matches(l, c):
     if c.get("statusser") and l["state"] not in c["statusser"]:
+        return False
+    if c.get("omraader") and area(l["zip"]) not in c["omraader"]:
         return False
     if c.get("postnumre") and l["zip"] not in [str(z) for z in c["postnumre"]]:
         return False
@@ -151,9 +175,10 @@ def load_seen():
     return {k: (v if isinstance(v, dict) else {"state": v, "first_seen": None}) for k, v in seen.items()}
 
 
-def write_data(listings, seen):
+def write_data(listings, seen, c):
     data = [dict(l, first_seen=seen[l["id"]]["first_seen"]) for l in listings]
-    new = json.dumps({"source": URL, "listings": data}, ensure_ascii=False, indent=1)
+    push_filter = {k: c.get(k) for k in FILTER_KEYS}
+    new = json.dumps({"source": URL, "push_filter": push_filter, "listings": data}, ensure_ascii=False, indent=1)
     if not DATA.exists() or DATA.read_text(encoding="utf-8") != new:
         DATA.parent.mkdir(exist_ok=True)
         DATA.write_text(new, encoding="utf-8")
@@ -175,7 +200,7 @@ def check(c):
             new_count += 1
         seen[l["id"]] = {"state": l["state"], "first_seen": (prev or {}).get("first_seen") or now}
     STATE.write_text(json.dumps(seen, indent=1), encoding="utf-8")
-    write_data(listings, seen)
+    write_data(listings, seen, c)
     log(f"Tjekket {len(listings)} boliger, {new_count} nye match.")
 
 

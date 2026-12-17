@@ -41,6 +41,20 @@
   .seg { display: flex; background: var(--grey-soft); border-radius: 10px; padding: 3px; margin-top: 12px; }
   .seg button { flex: 1; padding: 7px 0; border-radius: 8px; font-size: 14px; font-weight: 600; color: var(--muted); }
   .seg button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .budget { margin-top: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px 6px; }
+  .budget-top { display: flex; justify-content: space-between; align-items: baseline; }
+  .budget-top span { font-size: 13px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .budget-top button { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--green); padding: 0; }
+  input[type=range] { width: 100%; accent-color: var(--green); margin: 6px 0 2px; height: 28px; }
+  .push { margin-top: 16px; padding: 14px; border-radius: 14px; background: var(--grey-soft); }
+  .push h3 { margin: 0 0 8px; font-size: 16px; }
+  .push input[type=text] { width: 100%; font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--card); color: var(--ink); margin: 6px 0 10px; }
+  .switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 600; }
+  .switch input { width: 46px; height: 28px; accent-color: var(--green); }
+  .push a { color: var(--green); font-weight: 600; }
+  .push-status { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .push-status.ok { color: var(--green); }
   .filters { display: flex; gap: 8px; overflow-x: auto; padding: 10px 0 2px; scrollbar-width: none; }
   .filters::-webkit-scrollbar { display: none; }
   .chip { flex: none; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card);
@@ -107,6 +121,10 @@
     <button data-v="reserved">Reserverede</button>
     <button data-v="all">Alle</button>
   </div>
+  <div class="budget">
+    <div class="budget-top"><span>Budget pr. md.</span><button id="budgetVal" aria-label="Skriv budget"></button></div>
+    <input type="range" id="budget" min="5000" max="40000" step="500" aria-label="Budget">
+  </div>
   <div class="filters" id="quick"></div>
 </header>
 
@@ -123,14 +141,25 @@
     <div class="stepper"><button data-k="rooms" data-d="-1">−</button><span id="v-rooms"></span><button data-k="rooms" data-d="1">+</button></div></div>
   <div class="row"><label>Min. størrelse</label>
     <div class="stepper"><button data-k="size" data-d="-10">−</button><span id="v-size"></span><button data-k="size" data-d="10">+</button></div></div>
-  <div class="row"><label>Maks. husleje</label>
-    <div class="stepper"><button data-k="rent" data-d="-1000">−</button><span id="v-rent"></span><button data-k="rent" data-d="1000">+</button></div></div>
   <div style="padding-top:12px;font-weight:600">Områder</div>
   <div class="zips" id="zips"></div>
   <button class="primary" id="done">Vis boliger</button>
   <button class="link" id="reset">Nulstil filtre</button>
-  <div class="help">
-    <p><b>Push-beskeder:</b> Installer appen <b>ntfy</b> fra App Store og abonnér på dit emne. Hvilke boliger der giver besked, styres i <code>config.json</code> i dit GitHub-repo.</p>
+  <div class="push">
+    <h3>Push-beskeder</h3>
+    <div class="help" style="margin-bottom:10px">Beskederne kommer i appen <b>ntfy</b>.</div>
+    <label class="switch">Send kun push om boliger inden for budget og filtre <input type="checkbox" id="sync"></label>
+    <div class="push-status" id="pushStatus"></div>
+    <div id="tokenBox" class="help" style="margin-top:10px">
+      Appen skal have lov til at gemme dine filtre i dit GitHub-repo (én gang):
+      <ol>
+        <li><a href="https://github.com/settings/personal-access-tokens/new?name=Boligvagt&description=Gemmer+push-filtre+fra+Boligvagt-appen&target_name=Benwi01&expires_in=none&contents=write" target="_blank" rel="noopener">Opret en adgangsnøgle på GitHub</a></li>
+        <li>Under <i>Repository access</i>: vælg <b>Only select repositories</b> → <b>kereby-watcher</b>. Tjek at <b>Contents</b> står til <b>Read and write</b>.</li>
+        <li>Tryk <b>Generate token</b>, kopiér nøglen og indsæt den her:</li>
+      </ol>
+      <input type="text" id="token" placeholder="github_pat_…" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
+    </div>
+    <button class="link" id="forget" style="display:none">Glem adgangsnøgle</button>
   </div>
 </div>
 
@@ -147,12 +176,14 @@ function area(zip) {
 }
 const STATUS = { available: "Ledig", reserved: "Reserveret", completed: "Udlejet" };
 const DEF = { status: "available", rooms: 0, size: 0, rent: 0, areas: [] };
+const BMAX = 40000;
+let PUSH = {};
 let F = Object.assign({}, DEF, JSON.parse(localStorage.getItem("filters") || "{}"));
 let DATA = [];
 const $ = id => document.getElementById(id);
 const kr = n => n.toLocaleString("da-DK") + " kr.";
 
-function save() { localStorage.setItem("filters", JSON.stringify(F)); render(); }
+function save() { localStorage.setItem("filters", JSON.stringify(F)); render(); if (typeof scheduleSync === "function") scheduleSync(); }
 
 function pass(l) {
   if (F.status !== "all" && l.state !== F.status) return false;
@@ -167,7 +198,9 @@ function render() {
   document.querySelectorAll("#seg button").forEach(b => b.classList.toggle("on", b.dataset.v === F.status));
   $("v-rooms").textContent = F.rooms ? F.rooms + "+" : "Alle";
   $("v-size").textContent = F.size ? F.size + " m²" : "Alle";
-  $("v-rent").textContent = F.rent ? kr(F.rent) : "Ingen";
+  $("budget").value = F.rent || BMAX;
+  $("budgetVal").textContent = F.rent ? "maks. " + kr(F.rent) : "Intet loft";
+  renderPush();
 
   const areas = [...new Set(DATA.map(l => area(l.zip)))].sort((a, b) => a.localeCompare(b, "da"));
   const chips = areas.map(a => `<button class="chip ${F.areas.includes(a) ? "on" : ""}" data-a="${a}">${a}</button>`).join("");
@@ -175,14 +208,15 @@ function render() {
   const quick = [];
   if (F.rooms) quick.push(`${F.rooms}+ vær.`);
   if (F.size) quick.push(`${F.size}+ m²`);
-  if (F.rent) quick.push(`maks ${kr(F.rent)}`);
   $("quick").innerHTML = quick.map(q => `<button class="chip on" data-open>${q}</button>`).join("") + chips;
 
   const baseline = Math.min(...DATA.map(l => Date.parse(l.first_seen) || Infinity));
   const order = { available: 0, reserved: 1, completed: 2 };
   const rows = DATA.filter(pass).sort((a, b) =>
     (order[a.state] - order[b.state]) || (Date.parse(b.first_seen) - Date.parse(a.first_seen)));
-  $("count").textContent = rows.length === 1 ? "1 bolig" : rows.length + " boliger";
+  const over = DATA.filter(l => pass(Object.assign({}, l, { rent: 0 })) && F.rent && l.rent > F.rent).length;
+  $("count").textContent = (rows.length === 1 ? "1 bolig" : rows.length + " boliger") +
+    (F.rent ? ` inden for dit budget` : "") + (over ? ` · ${over} over budget skjult` : "");
   $("list").innerHTML = rows.length ? rows.map(l => {
     const t = Date.parse(l.first_seen);
     const isNew = t - baseline > 3600e3 && Date.now() - t < 3 * 864e5;
@@ -211,7 +245,10 @@ async function load() {
   $("refreshBtn").classList.add("spin");
   try {
     const r = await fetch("listings.json?t=" + Date.now(), { cache: "no-store" });
-    DATA = (await r.json()).listings;
+    const j = await r.json();
+    DATA = j.listings;
+    PUSH = j.push_filter || {};
+    if (state === "saved" && same(PUSH, pushFilter())) state = "";
     render();
   } catch (e) { $("status").textContent = "Kunne ikke hente data – prøv igen"; }
   try {
@@ -230,11 +267,81 @@ $("filterBtn").onclick = () => openSheet(true);
 $("sheetBg").onclick = $("done").onclick = () => openSheet(false);
 $("refreshBtn").onclick = load;
 $("reset").onclick = () => { F = Object.assign({}, DEF); save(); };
+$("budget").oninput = e => { const v = +e.target.value; F.rent = v >= BMAX ? 0 : v; save(); };
+$("budgetVal").onclick = () => {
+  const v = prompt("Maks. husleje pr. måned (kr.) – tom = intet loft", F.rent || "");
+  if (v === null) return;
+  const n = parseInt(String(v).replace(/\D/g, ""), 10);
+  F.rent = n > 0 ? n : 0; save();
+};
+
+// ---- Push-filter: gemmes i config.json i GitHub-repoet; watcheren bruger det ved næste tjek ----
+const S = Object.assign({ token: "", sync: true }, JSON.parse(localStorage.getItem("push") || "{}"));
+const saveS = () => localStorage.setItem("push", JSON.stringify(S));
+$("sync").checked = S.sync;
+let syncTimer, state = "", errMsg = "";
+function pushFilter() {
+  return { max_husleje: F.rent || null, min_vaerelser: F.rooms || null, min_m2: F.size || null, omraader: [...F.areas] };
+}
+const same = (a, b) => ["max_husleje", "min_vaerelser", "min_m2"].every(k => (a[k] || null) === (b[k] || null)) &&
+  JSON.stringify([...(a.omraader || [])].sort()) === JSON.stringify([...(b.omraader || [])].sort());
+function describe(f) {
+  const p = [f.max_husleje ? "maks. " + kr(f.max_husleje) : "intet budgetloft"];
+  if (f.min_vaerelser) p.push(f.min_vaerelser + "+ vær.");
+  if (f.min_m2) p.push(f.min_m2 + "+ m²");
+  if (f.omraader && f.omraader.length) p.push(f.omraader.join(", "));
+  return p.join(" · ");
+}
+function renderPush() {
+  const el = $("pushStatus"); if (!el) return;
+  $("tokenBox").style.display = S.token || !S.sync ? "none" : "";
+  $("forget").style.display = S.token ? "" : "none";
+  let cls = "push-status", txt;
+  if (!S.sync) txt = "Push-beskeder bruger: " + describe(PUSH);
+  else if (!S.token) txt = "Lige nu får du push om: " + describe(PUSH);
+  else if (state === "saving") txt = "Gemmer…";
+  else if (state === "error") txt = "Kunne ikke gemme: " + errMsg;
+  else if (same(PUSH, pushFilter())) { cls += " ok"; txt = "✓ Push-beskeder: " + describe(PUSH); }
+  else if (state === "saved") { cls += " ok"; txt = "✓ Gemt – gælder fra næste tjek: " + describe(pushFilter()); }
+  else txt = "Push-beskeder: " + describe(PUSH);
+  el.className = cls; el.textContent = txt;
+}
+const b64 = str => btoa(String.fromCharCode(...new TextEncoder().encode(str)));
+const unb64 = b => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g, "")), c => c.charCodeAt(0)));
+async function savePushFilter() {
+  const api = `https://api.github.com/repos/${REPO}/contents/config.json`;
+  const h = { Authorization: "Bearer " + S.token, Accept: "application/vnd.github+json" };
+  state = "saving"; renderPush();
+  try {
+    const r = await fetch(api + "?ref=main&t=" + Date.now(), { headers: h, cache: "no-store" });
+    if (r.status === 401) throw new Error("adgangsnøglen virker ikke – lav en ny");
+    if (!r.ok) throw new Error("GitHub svarede " + r.status);
+    const file = await r.json();
+    const cfg = JSON.parse(unb64(file.content));
+    Object.assign(cfg, pushFilter());
+    const w = await fetch(api, { method: "PUT", headers: h, body: JSON.stringify({
+      message: "Push-filter fra appen: " + describe(pushFilter()),
+      content: b64(JSON.stringify(cfg, null, 2) + "\n"), sha: file.sha, branch: "main" }) });
+    if (w.status === 403 || w.status === 404) throw new Error("nøglen mangler skriveadgang (Contents: Read and write) til kereby-watcher");
+    if (w.status === 409) { state = ""; return scheduleSync(); }
+    if (!w.ok) throw new Error("GitHub svarede " + w.status);
+    state = "saved";
+  } catch (e) { state = "error"; errMsg = e.message; }
+  renderPush();
+}
+function scheduleSync() {
+  if (!S.token || !S.sync || !DATA.length) return renderPush();
+  clearTimeout(syncTimer);
+  if (same(PUSH, pushFilter()) && state !== "saved") { state = ""; return renderPush(); }
+  syncTimer = setTimeout(savePushFilter, 1500);
+}
+$("token").onchange = e => { S.token = e.target.value.trim(); e.target.value = ""; saveS(); state = ""; scheduleSync(); };
+$("forget").onclick = () => { S.token = ""; saveS(); state = ""; renderPush(); };
+$("sync").onchange = e => { S.sync = e.target.checked; saveS(); scheduleSync(); };
 $("seg").onclick = e => { if (e.target.dataset.v) { F.status = e.target.dataset.v; save(); } };
 document.querySelectorAll(".stepper button").forEach(b => b.onclick = () => {
   const k = b.dataset.k, d = +b.dataset.d;
-  if (k === "rent" && !F.rent && d > 0) F.rent = 8000;
-  else F[k] = Math.max(0, F[k] + d);
+  F[k] = Math.max(0, F[k] + d);
   if (k === "rooms") F.rooms = Math.min(F.rooms, 8);
   save();
 });

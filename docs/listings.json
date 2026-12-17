@@ -1,5 +1,11 @@
 {
  "source": "https://kereby.dk/bolig/",
+ "push_filter": {
+  "max_husleje": null,
+  "min_vaerelser": null,
+  "min_m2": null,
+  "omraader": []
+ },
  "listings": [
   {
    "id": "29066",

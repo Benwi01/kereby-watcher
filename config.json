@@ -1,7 +1,8 @@
 {
-  "_hjaelp": "Krav for push-beskeder. Tomme lister / null betyder 'ingen begrænsning'. Postnumre som tekst, fx \"2200\". Status kan være available, reserved, completed. ntfy-emnet ligger som hemmelighed (NTFY_TOPIC) i GitHub, ikke her.",
+  "_hjaelp": "Krav for push-beskeder. max_husleje, min_vaerelser, min_m2 og omraader sættes normalt fra appen (Filtre → Push-beskeder). Tomme lister / null betyder 'ingen begrænsning'. Postnumre som tekst, fx \"2200\". Status kan være available, reserved, completed. ntfy-emnet ligger som hemmelighed (NTFY_TOPIC) i GitHub, ikke her.",
 
   "postnumre": [],
+  "omraader": [],
   "min_vaerelser": null,
   "max_vaerelser": null,
   "min_m2": null,

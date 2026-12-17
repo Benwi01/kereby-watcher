@@ -31,12 +31,13 @@ jobs:
 
       - name: Gem ændringer
         run: |
-          git add seen.json docs/listings.json
+          git add seen.json config.json docs/listings.json
           if git diff --cached --quiet; then
             echo "Ingen ændringer."
           else
             git config user.name "boligvagt-bot"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git commit -m "Opdater boliger $(date -u +%FT%TZ)"
+            git pull --rebase
             git push
           fi
