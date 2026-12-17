@@ -1,0 +1,82 @@
+{
+ "29066": {
+  "state": "reserved",
+  "first_seen": "2026-12-17T14:42:03+01:00"
+ },
+ "28943": {
+  "state": "reserved",
+  "first_seen": "2026-12-17T14:42:03+01:00"
+ },
+ "28914": {
+  "state": "available",
+  "first_seen": "2026-12-17T14:42:03+01:00"
+ },
+ "28902": {
+  "state": "reserved",
+  "first_seen": "2026-12-17T14:42:03+01:00"
+ },
+ "28885": {
+  "state": "reserved",
+  "first_seen": "2026-12-17T14:42:03+01:00"
+ },
+ "28813": {
+  "state": "reserved",
+  "first_seen": "2026-12-17T14:42:03+01:00"
+ },
+ "28805": {
+  "state": "available",
+  "first_seen": "2026-12-17T14:42:03+01:00"
+ },
+ "28766": {
+  "state": "completed",
+  "first_seen": "2026-12-17T14:42:03+01:00"
+ },
+ "28682": {
+  "state": "completed",
+  "first_seen": "2026-12-17T14:42:03+01:00"
+ },
+ "28650": {
+  "state": "available",
+  "first_seen": "2026-12-17T14:42:03+01:00"
+ },
+ "28645": {
+  "state": "completed",
+  "first_seen": "2026-12-17T14:42:03+01:00"
+ },
+ "28607": {
+  "state": "completed",
+  "first_seen": "2026-12-17T14:42:03+01:00"
+ },
+ "28601": {
+  "state": "completed",
+  "first_seen": "2026-12-17T14:42:03+01:00"
+ },
+ "28589": {
+  "state": "completed",
+  "first_seen": "2026-12-17T14:42:03+01:00"
+ },
+ "28549": {
+  "state": "completed",
+  "first_seen": "2026-12-17T14:42:03+01:00"
+ },
+ "28489": {
+  "state": "completed",
+  "first_seen": "2026-12-17T14:42:03+01:00"
+ },
+ "28435": {
+  "state": "completed",
+  "first_seen": "2026-12-17T14:42:03+01:00"
+ },
+ "28338": {
+  "state": "completed",
+  "first_seen": "2026-12-17T14:42:03+01:00"
+ },
+ "28262": {
+  "state": "reserved",
+  "first_seen": "2026-12-17T14:42:03+01:00"
+ },
+ "27602": {
+  "state": "completed",
+  "first_seen": "2026-12-17T14:42:03+01:00"
+ }
+}

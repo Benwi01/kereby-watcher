@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Boligvagt</title>
+<meta name="theme-color" content="#1f4d3a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Boligvagt">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  :root {
+    --bg: #f7f3ea; --card: #fff; --ink: #1d211f; --muted: #6b716d; --line: #e6e0d3;
+    --green: #1f4d3a; --green-soft: #e3eee8; --amber: #e8b04b; --amber-soft: #fbf0d9; --grey-soft: #eeece7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #121614; --card: #1b201d; --ink: #eef1ee; --muted: #9aa39e; --line: #2a312d;
+      --green: #6fbf97; --green-soft: #1e3329; --amber-soft: #3a2f19; --grey-soft: #252a27; }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    padding: calc(env(safe-area-inset-top) + 14px) 18px 10px; border-bottom: 1px solid var(--line); }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  h1 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
+  .status { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .status .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--green); margin-right: 5px; vertical-align: 1px; }
+  .status .dot.warn { background: var(--amber); }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  .iconbtn { width: 40px; height: 40px; border-radius: 50%; background: var(--card); border: 1px solid var(--line);
+    display: grid; place-items: center; }
+  .iconbtn svg { width: 20px; height: 20px; }
+  .iconbtn.spin svg { animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .seg { display: flex; background: var(--grey-soft); border-radius: 10px; padding: 3px; margin-top: 12px; }
+  .seg button { flex: 1; padding: 7px 0; border-radius: 8px; font-size: 14px; font-weight: 600; color: var(--muted); }
+  .seg button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .filters { display: flex; gap: 8px; overflow-x: auto; padding: 10px 0 2px; scrollbar-width: none; }
+  .filters::-webkit-scrollbar { display: none; }
+  .chip { flex: none; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card);
+    font-size: 14px; white-space: nowrap; }
+  .chip.on { background: var(--green); border-color: var(--green); color: #fff; }
+  @media (prefers-color-scheme: dark) { .chip.on { color: #0d1a14; } }
+  main { padding: 14px 14px calc(env(safe-area-inset-bottom) + 30px); max-width: 640px; margin: 0 auto; }
+  .count { color: var(--muted); font-size: 13px; margin: 0 4px 10px; }
+  .card { display: block; background: var(--card); border-radius: 16px; overflow: hidden; margin-bottom: 14px;
+    border: 1px solid var(--line); text-decoration: none; color: inherit; }
+  .card.dim { opacity: .62; }
+  .img { position: relative; aspect-ratio: 16/10; background: var(--grey-soft) center/cover no-repeat; }
+  .badges { position: absolute; top: 10px; left: 10px; display: flex; gap: 6px; }
+  .badge { font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 999px; background: var(--card); color: var(--ink); }
+  .badge.available { background: var(--green); color: #fff; }
+  .badge.reserved { background: var(--amber-soft); color: #8a5a00; }
+  .badge.new { background: var(--amber); color: #1d211f; }
+  @media (prefers-color-scheme: dark) { .badge.reserved { color: var(--amber); } .badge.available { color: #0d1a14; } }
+  .body { padding: 12px 14px 14px; }
+  .addr { font-weight: 700; font-size: 16px; }
+  .head { color: var(--muted); font-size: 14px; margin-top: 2px; }
+  .facts { display: flex; gap: 14px; margin-top: 10px; font-size: 14px; color: var(--muted); flex-wrap: wrap; }
+  .facts b { color: var(--ink); font-size: 17px; }
+  .rent { margin-left: auto; }
+  .empty { text-align: center; color: var(--muted); padding: 50px 20px; }
+  .sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 10; display: none; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 11; background: var(--card); border-radius: 20px 20px 0 0;
+    padding: 10px 20px calc(env(safe-area-inset-bottom) + 20px); transform: translateY(105%); transition: transform .25s ease;
+    max-width: 640px; margin: 0 auto; max-height: 85vh; overflow-y: auto; }
+  .sheet.open { transform: none; }
+  .sheet-bg.open { display: block; }
+  .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 14px; }
+  .sheet h2 { margin: 0 0 14px; font-size: 20px; }
+  .row { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .row label { font-weight: 600; }
+  .stepper { display: flex; align-items: center; gap: 12px; }
+  .stepper button { width: 34px; height: 34px; border-radius: 50%; background: var(--grey-soft); font-size: 20px; line-height: 1; }
+  .stepper span { min-width: 74px; text-align: center; font-variant-numeric: tabular-nums; }
+  .zips { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .primary { width: 100%; margin-top: 18px; padding: 14px; border-radius: 12px; background: var(--green); color: #fff; font-weight: 700; }
+  .link { width: 100%; margin-top: 8px; padding: 10px; color: var(--muted); font-size: 14px; }
+  .help { font-size: 14px; color: var(--muted); }
+  .help ol { padding-left: 20px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div>
+      <h1>Boligvagt</h1>
+      <div class="status" id="status">Henter…</div>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="iconbtn" id="filterBtn" aria-label="Filtre">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+      </button>
+      <button class="iconbtn" id="refreshBtn" aria-label="Opdater">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 4v5h-5"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="seg" id="seg">
+    <button data-v="available" class="on">Ledige</button>
+    <button data-v="reserved">Reserverede</button>
+    <button data-v="all">Alle</button>
+  </div>
+  <div class="filters" id="quick"></div>
+</header>
+
+<main>
+  <div class="count" id="count"></div>
+  <div id="list"></div>
+</main>
+
+<div class="sheet-bg" id="sheetBg"></div>
+<div class="sheet" id="sheet" role="dialog" aria-label="Filtre">
+  <div class="grab"></div>
+  <h2>Filtre</h2>
+  <div class="row"><label>Min. værelser</label>
+    <div class="stepper"><button data-k="rooms" data-d="-1">−</button><span id="v-rooms"></span><button data-k="rooms" data-d="1">+</button></div></div>
+  <div class="row"><label>Min. størrelse</label>
+    <div class="stepper"><button data-k="size" data-d="-10">−</button><span id="v-size"></span><button data-k="size" data-d="10">+</button></div></div>
+  <div class="row"><label>Maks. husleje</label>
+    <div class="stepper"><button data-k="rent" data-d="-1000">−</button><span id="v-rent"></span><button data-k="rent" data-d="1000">+</button></div></div>
+  <div style="padding-top:12px;font-weight:600">Områder</div>
+  <div class="zips" id="zips"></div>
+  <button class="primary" id="done">Vis boliger</button>
+  <button class="link" id="reset">Nulstil filtre</button>
+  <div class="help">
+    <p><b>Push-beskeder:</b> Installer appen <b>ntfy</b> fra App Store og abonnér på dit emne. Hvilke boliger der giver besked, styres i <code>config.json</code> i dit GitHub-repo.</p>
+  </div>
+</div>
+
+<script>
+const REPO = "Benwi01/kereby-watcher";
+const AREAS = { "2000": "Frederiksberg", "2100": "Østerbro", "2150": "Nordhavn",
+  "2200": "Nørrebro", "2300": "Amager", "2400": "NV", "2450": "SV", "2500": "Valby", "2900": "Hellerup" };
+function area(zip) {
+  const z = +zip;
+  if (z >= 1500 && z < 1800) return "Vesterbro";
+  if (z >= 1800 && z < 2000) return "Frederiksberg C";
+  if (z < 1500) return "Indre By";
+  return AREAS[zip] || zip;
+}
+const STATUS = { available: "Ledig", reserved: "Reserveret", completed: "Udlejet" };
+const DEF = { status: "available", rooms: 0, size: 0, rent: 0, areas: [] };
+let F = Object.assign({}, DEF, JSON.parse(localStorage.getItem("filters") || "{}"));
+let DATA = [];
+const $ = id => document.getElementById(id);
+const kr = n => n.toLocaleString("da-DK") + " kr.";
+
+function save() { localStorage.setItem("filters", JSON.stringify(F)); render(); }
+
+function pass(l) {
+  if (F.status !== "all" && l.state !== F.status) return false;
+  if (F.rooms && (l.rooms || 0) < F.rooms) return false;
+  if (F.size && (l.size || 0) < F.size) return false;
+  if (F.rent && l.rent && l.rent > F.rent) return false;
+  if (F.areas.length && !F.areas.includes(area(l.zip))) return false;
+  return true;
+}
+
+function render() {
+  document.querySelectorAll("#seg button").forEach(b => b.classList.toggle("on", b.dataset.v === F.status));
+  $("v-rooms").textContent = F.rooms ? F.rooms + "+" : "Alle";
+  $("v-size").textContent = F.size ? F.size + " m²" : "Alle";
+  $("v-rent").textContent = F.rent ? kr(F.rent) : "Ingen";
+
+  const areas = [...new Set(DATA.map(l => area(l.zip)))].sort((a, b) => a.localeCompare(b, "da"));
+  const chips = areas.map(a => `<button class="chip ${F.areas.includes(a) ? "on" : ""}" data-a="${a}">${a}</button>`).join("");
+  $("zips").innerHTML = chips;
+  const quick = [];
+  if (F.rooms) quick.push(`${F.rooms}+ vær.`);
+  if (F.size) quick.push(`${F.size}+ m²`);
+  if (F.rent) quick.push(`maks ${kr(F.rent)}`);
+  $("quick").innerHTML = quick.map(q => `<button class="chip on" data-open>${q}</button>`).join("") + chips;
+
+  const baseline = Math.min(...DATA.map(l => Date.parse(l.first_seen) || Infinity));
+  const order = { available: 0, reserved: 1, completed: 2 };
+  const rows = DATA.filter(pass).sort((a, b) =>
+    (order[a.state] - order[b.state]) || (Date.parse(b.first_seen) - Date.parse(a.first_seen)));
+  $("count").textContent = rows.length === 1 ? "1 bolig" : rows.length + " boliger";
+  $("list").innerHTML = rows.length ? rows.map(l => {
+    const t = Date.parse(l.first_seen);
+    const isNew = t - baseline > 3600e3 && Date.now() - t < 3 * 864e5;
+    return `<a class="card ${l.state === "completed" ? "dim" : ""}" href="${l.url}" target="_blank" rel="noopener">
+      <div class="img" style="background-image:url('${l.image || ""}')">
+        <div class="badges">${isNew ? '<span class="badge new">NY</span>' : ""}<span class="badge ${l.state}">${STATUS[l.state] || l.state}</span></div>
+      </div>
+      <div class="body">
+        <div class="addr">${l.address}</div>
+        <div class="head">${l.headline}</div>
+        <div class="facts"><span><b>${l.rooms ?? "?"}</b> vær.</span><span><b>${l.size ?? "?"}</b> m²</span>
+          <span class="rent"><b>${l.rent ? l.rent.toLocaleString("da-DK") : "?"}</b> kr./md.</span></div>
+      </div></a>`;
+  }).join("") : `<div class="empty">Ingen boliger matcher lige nu.<br>Du får en push-besked, når der kommer en.</div>`;
+}
+
+function ago(d) {
+  const m = Math.round((Date.now() - d) / 60000);
+  if (m < 1) return "lige nu";
+  if (m < 60) return m + " min. siden";
+  const h = Math.round(m / 60);
+  return h < 24 ? h + " t. siden" : Math.round(h / 24) + " d. siden";
+}
+
+async function load() {
+  $("refreshBtn").classList.add("spin");
+  try {
+    const r = await fetch("listings.json?t=" + Date.now(), { cache: "no-store" });
+    DATA = (await r.json()).listings;
+    render();
+  } catch (e) { $("status").textContent = "Kunne ikke hente data"; }
+  try {
+    const r = await fetch(`https://api.github.com/repos/${REPO}/actions/runs?per_page=1&status=success`);
+    const run = (await r.json()).workflow_runs?.[0];
+    if (run) {
+      const t = Date.parse(run.updated_at), old = Date.now() - t > 60 * 60e3;
+      $("status").innerHTML = `<span class="dot ${old ? "warn" : ""}"></span>Tjekket ${ago(t)}`;
+    } else $("status").textContent = "";
+  } catch (e) { $("status").textContent = ""; }
+  $("refreshBtn").classList.remove("spin");
+}
+
+const openSheet = o => { $("sheet").classList.toggle("open", o); $("sheetBg").classList.toggle("open", o); };
+$("filterBtn").onclick = () => openSheet(true);
+$("sheetBg").onclick = $("done").onclick = () => openSheet(false);
+$("refreshBtn").onclick = load;
+$("reset").onclick = () => { F = Object.assign({}, DEF); save(); };
+$("seg").onclick = e => { if (e.target.dataset.v) { F.status = e.target.dataset.v; save(); } };
+document.querySelectorAll(".stepper button").forEach(b => b.onclick = () => {
+  const k = b.dataset.k, d = +b.dataset.d;
+  if (k === "rent" && !F.rent && d > 0) F.rent = 8000;
+  else F[k] = Math.max(0, F[k] + d);
+  if (k === "rooms") F.rooms = Math.min(F.rooms, 8);
+  save();
+});
+document.addEventListener("click", e => {
+  const a = e.target.dataset?.a;
+  if (a) { F.areas = F.areas.includes(a) ? F.areas.filter(x => x !== a) : [...F.areas, a]; save(); }
+  if (e.target.hasAttribute?.("data-open")) openSheet(true);
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+render(); load();
+</script>
+</body>
+</html>

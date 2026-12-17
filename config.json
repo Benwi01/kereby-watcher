@@ -1,0 +1,13 @@
+{
+  "_hjaelp": "Krav for push-beskeder. Tomme lister / null betyder 'ingen begrænsning'. Postnumre som tekst, fx \"2200\". Status kan være available, reserved, completed. ntfy-emnet ligger som hemmelighed (NTFY_TOPIC) i GitHub, ikke her.",
+
+  "postnumre": [],
+  "min_vaerelser": null,
+  "max_vaerelser": null,
+  "min_m2": null,
+  "max_husleje": null,
+  "statusser": ["available"],
+
+  "ntfy_server": "https://ntfy.sh",
+  "windows_notifikation": false
+}
