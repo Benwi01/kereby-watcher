@@ -213,15 +213,15 @@ async function load() {
     const r = await fetch("listings.json?t=" + Date.now(), { cache: "no-store" });
     DATA = (await r.json()).listings;
     render();
-  } catch (e) { $("status").textContent = "Kunne ikke hente data"; }
+  } catch (e) { $("status").textContent = "Kunne ikke hente data – prøv igen"; }
   try {
-    const r = await fetch(`https://api.github.com/repos/${REPO}/actions/runs?per_page=1&status=success`);
+    const r = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/watch.yml/runs?per_page=1&status=success`);
     const run = (await r.json()).workflow_runs?.[0];
     if (run) {
       const t = Date.parse(run.updated_at), old = Date.now() - t > 60 * 60e3;
       $("status").innerHTML = `<span class="dot ${old ? "warn" : ""}"></span>Tjekket ${ago(t)}`;
-    } else $("status").textContent = "";
-  } catch (e) { $("status").textContent = ""; }
+    }
+  } catch (e) { /* behold sidste status */ }
   $("refreshBtn").classList.remove("spin");
 }
 
