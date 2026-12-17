@@ -52,7 +52,9 @@
     background: var(--card); color: var(--ink); margin: 6px 0 10px; }
   .switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 600; }
   .switch input { width: 46px; height: 28px; accent-color: var(--green); }
-  .push a { color: var(--green); font-weight: 600; }
+  .topicrow { display: flex; gap: 8px; align-items: center; }
+  .topicrow input { flex: 1; font-family: ui-monospace, Menlo, monospace !important; font-size: 15px !important; }
+  .topicrow button { padding: 10px 14px; border-radius: 10px; background: var(--green); color: #fff; font-weight: 700; margin-bottom: 4px; }
   .push-status { font-size: 13px; color: var(--muted); margin-top: 8px; }
   .push-status.ok { color: var(--green); }
   .filters { display: flex; gap: 8px; overflow-x: auto; padding: 10px 0 2px; scrollbar-width: none; }
@@ -147,24 +149,20 @@
   <button class="link" id="reset">Nulstil filtre</button>
   <div class="push">
     <h3>Push-beskeder</h3>
-    <div class="help" style="margin-bottom:10px">Beskederne kommer i appen <b>ntfy</b>.</div>
-    <label class="switch">Send kun push om boliger inden for budget og filtre <input type="checkbox" id="sync"></label>
-    <div class="push-status" id="pushStatus"></div>
-    <div id="tokenBox" class="help" style="margin-top:10px">
-      Appen skal have lov til at gemme dine filtre i dit GitHub-repo (én gang):
-      <ol>
-        <li><a href="https://github.com/settings/personal-access-tokens/new?name=Boligvagt&description=Gemmer+push-filtre+fra+Boligvagt-appen&target_name=Benwi01&expires_in=none&contents=write" target="_blank" rel="noopener">Opret en adgangsnøgle på GitHub</a></li>
-        <li>Under <i>Repository access</i>: vælg <b>Only select repositories</b> → <b>kereby-watcher</b>. Tjek at <b>Contents</b> står til <b>Read and write</b>.</li>
-        <li>Tryk <b>Generate token</b>, kopiér nøglen og indsæt den her:</li>
-      </ol>
-      <input type="text" id="token" placeholder="github_pat_…" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
+    <div id="installHint" class="help" style="display:none">
+      Læg først appen på hjemmeskærmen: tryk på <b>Del</b> → <b>Føj til hjemmeskærm</b>, og åbn den derfra. Så sætter du push op inde i appen.
     </div>
-    <button class="link" id="forget" style="display:none">Glem adgangsnøgle</button>
+    <div id="pushSetup">
+      <label class="switch">Send mig push om nye boliger, der passer til mine filtre <input type="checkbox" id="enabled"></label>
+      <div class="help" style="margin-top:10px">Hent <b>ntfy</b> i App Store, tryk <b>+</b> og abonnér på dit emne:</div>
+      <div class="topicrow"><input type="text" id="topic" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Dit ntfy-emne"><button id="copy">Kopiér</button></div>
+      <button class="link" id="testBtn" style="margin-top:0">Send en test-besked</button>
+      <div class="push-status" id="pushStatus"></div>
+    </div>
   </div>
 </div>
 
 <script>
-const REPO = "Benwi01/kereby-watcher";
 const AREAS = { "2000": "Frederiksberg", "2100": "Østerbro", "2150": "Nordhavn",
   "2200": "Nørrebro", "2300": "Amager", "2400": "NV", "2450": "SV", "2500": "Valby", "2900": "Hellerup" };
 function area(zip) {
@@ -177,7 +175,6 @@ function area(zip) {
 const STATUS = { available: "Ledig", reserved: "Reserveret", completed: "Udlejet" };
 const DEF = { status: "available", rooms: 0, size: 0, rent: 0, areas: [] };
 const BMAX = 40000;
-let PUSH = {};
 let F = Object.assign({}, DEF, JSON.parse(localStorage.getItem("filters") || "{}"));
 let DATA = [];
 const $ = id => document.getElementById(id);
@@ -244,21 +241,16 @@ function ago(d) {
 async function load() {
   $("refreshBtn").classList.add("spin");
   try {
-    const r = await fetch("listings.json?t=" + Date.now(), { cache: "no-store" });
+    const r = await fetch("/api/listings", { cache: "no-store" });
     const j = await r.json();
-    DATA = j.listings;
-    PUSH = j.push_filter || {};
-    if (state === "saved" && same(PUSH, pushFilter())) state = "";
+    DATA = j.listings || [];
     render();
-  } catch (e) { $("status").textContent = "Kunne ikke hente data – prøv igen"; }
-  try {
-    const r = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/watch.yml/runs?per_page=1&status=success`);
-    const run = (await r.json()).workflow_runs?.[0];
-    if (run) {
-      const t = Date.parse(run.updated_at), old = Date.now() - t > 60 * 60e3;
+    if (j.error) $("status").innerHTML = `<span class="dot warn"></span>Fejl ved sidste tjek: ${j.error.message}`;
+    else if (j.checked_at) {
+      const t = Date.parse(j.checked_at), old = Date.now() - t > 20 * 60e3;
       $("status").innerHTML = `<span class="dot ${old ? "warn" : ""}"></span>Tjekket ${ago(t)}`;
     }
-  } catch (e) { /* behold sidste status */ }
+  } catch (e) { $("status").textContent = "Kunne ikke hente data – prøv igen"; }
   $("refreshBtn").classList.remove("spin");
 }
 
@@ -275,18 +267,20 @@ $("budgetVal").onclick = () => {
   F.rent = n > 0 ? n : 0; save();
 };
 
-// ---- Push-filter: gemmes i config.json i GitHub-repoet; watcheren bruger det ved næste tjek ----
-const S = Object.assign({ token: "", sync: true }, JSON.parse(localStorage.getItem("push") || "{}"));
-const saveS = () => localStorage.setItem("push", JSON.stringify(S));
-$("sync").checked = S.sync;
-let syncTimer, state = "", errMsg = "";
+// ---- Push: hver telefon har sit eget id, ntfy-emne og filter, gemt i Workeren ----
+const rnd = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => (b % 36).toString(36)).join("");
+const ME = JSON.parse(localStorage.getItem("me") || "null") || { id: rnd(24), topic: "boligvagt-" + rnd(10), enabled: true };
+const saveMe = () => localStorage.setItem("me", JSON.stringify(ME));
+saveMe();
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent);
+const STANDALONE = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+const CAN_PUSH = !IOS || STANDALONE;   // på iPhone: kun i appen fra hjemmeskærmen (Safari har sin egen lagring)
+let pstate = "", perr = "", syncTimer;
 function pushFilter() {
   return { max_husleje: F.rent || null, min_vaerelser: F.rooms || null, min_m2: F.size || null, omraader: [...F.areas] };
 }
-const same = (a, b) => ["max_husleje", "min_vaerelser", "min_m2"].every(k => (a[k] || null) === (b[k] || null)) &&
-  JSON.stringify([...(a.omraader || [])].sort()) === JSON.stringify([...(b.omraader || [])].sort());
 function describe(f) {
-  const p = [f.max_husleje ? "maks. " + kr(f.max_husleje) : "intet budgetloft"];
+  const p = [f.max_husleje ? "maks. " + kr(f.max_husleje) : "alle priser"];
   if (f.min_vaerelser) p.push(f.min_vaerelser + "+ vær.");
   if (f.min_m2) p.push(f.min_m2 + "+ m²");
   if (f.omraader && f.omraader.length) p.push(f.omraader.join(", "));
@@ -294,50 +288,67 @@ function describe(f) {
 }
 function renderPush() {
   const el = $("pushStatus"); if (!el) return;
-  $("tokenBox").style.display = S.token || !S.sync ? "none" : "";
-  $("forget").style.display = S.token ? "" : "none";
+  $("installHint").style.display = CAN_PUSH ? "none" : "";
+  $("pushSetup").style.display = CAN_PUSH ? "" : "none";
+  $("enabled").checked = ME.enabled;
+  if (document.activeElement !== $("topic")) $("topic").value = ME.topic;
   let cls = "push-status", txt;
-  if (!S.sync) txt = "Push-beskeder bruger: " + describe(PUSH);
-  else if (!S.token) txt = "Lige nu får du push om: " + describe(PUSH);
-  else if (state === "saving") txt = "Gemmer…";
-  else if (state === "error") txt = "Kunne ikke gemme: " + errMsg;
-  else if (same(PUSH, pushFilter())) { cls += " ok"; txt = "✓ Push-beskeder: " + describe(PUSH); }
-  else if (state === "saved") { cls += " ok"; txt = "✓ Gemt – gælder fra næste tjek: " + describe(pushFilter()); }
-  else txt = "Push-beskeder: " + describe(PUSH);
+  if (pstate === "saving") txt = "Gemmer…";
+  else if (pstate === "error") txt = "Kunne ikke gemme: " + perr;
+  else if (pstate === "test") { cls += " ok"; txt = "Test-besked sendt – tjek ntfy."; }
+  else if (!ME.enabled) txt = "Push er slået fra.";
+  else if (pstate === "ok") { cls += " ok"; txt = "✓ Du får push om: " + describe(pushFilter()); }
+  else txt = "";
   el.className = cls; el.textContent = txt;
 }
-const b64 = str => btoa(String.fromCharCode(...new TextEncoder().encode(str)));
-const unb64 = b => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g, "")), c => c.charCodeAt(0)));
-async function savePushFilter() {
-  const api = `https://api.github.com/repos/${REPO}/contents/config.json`;
-  const h = { Authorization: "Bearer " + S.token, Accept: "application/vnd.github+json" };
-  state = "saving"; renderPush();
+async function syncUser() {
+  pstate = "saving"; renderPush();
   try {
-    const r = await fetch(api + "?ref=main&t=" + Date.now(), { headers: h, cache: "no-store" });
-    if (r.status === 401) throw new Error("adgangsnøglen virker ikke – lav en ny");
-    if (!r.ok) throw new Error("GitHub svarede " + r.status);
-    const file = await r.json();
-    const cfg = JSON.parse(unb64(file.content));
-    Object.assign(cfg, pushFilter());
-    const w = await fetch(api, { method: "PUT", headers: h, body: JSON.stringify({
-      message: "Push-filter fra appen: " + describe(pushFilter()),
-      content: b64(JSON.stringify(cfg, null, 2) + "\n"), sha: file.sha, branch: "main" }) });
-    if (w.status === 403 || w.status === 404) throw new Error("nøglen mangler skriveadgang (Contents: Read and write) til kereby-watcher");
-    if (w.status === 409) { state = ""; return scheduleSync(); }
-    if (!w.ok) throw new Error("GitHub svarede " + w.status);
-    state = "saved";
-  } catch (e) { state = "error"; errMsg = e.message; }
+    const r = await fetch("/api/user/" + ME.id, { method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ topic: ME.topic, enabled: ME.enabled, filter: pushFilter() }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || "fejl " + r.status);
+    pstate = "ok";
+  } catch (e) { pstate = "error"; perr = e.message; }
   renderPush();
 }
 function scheduleSync() {
-  if (!S.token || !S.sync || !DATA.length) return renderPush();
+  if (!CAN_PUSH) return renderPush();
   clearTimeout(syncTimer);
-  if (same(PUSH, pushFilter()) && state !== "saved") { state = ""; return renderPush(); }
-  syncTimer = setTimeout(savePushFilter, 1500);
+  syncTimer = setTimeout(syncUser, 1000);
 }
-$("token").onchange = e => { S.token = e.target.value.trim(); e.target.value = ""; saveS(); state = ""; scheduleSync(); };
-$("forget").onclick = () => { S.token = ""; saveS(); state = ""; renderPush(); };
-$("sync").onchange = e => { S.sync = e.target.checked; saveS(); scheduleSync(); };
+async function initUser() {
+  if (!CAN_PUSH) return renderPush();
+  try {
+    const r = await fetch("/api/user/" + ME.id, { cache: "no-store" });
+    if (r.status === 404) return syncUser();       // ny telefon: registrér
+    const u = await r.json();
+    const f = u.filter || {};
+    Object.assign(F, { rent: f.max_husleje || 0, rooms: f.min_vaerelser || 0, size: f.min_m2 || 0, areas: f.omraader || [] });
+    localStorage.setItem("filters", JSON.stringify(F));
+    Object.assign(ME, { topic: u.topic, enabled: u.enabled }); saveMe();
+    pstate = "ok"; render();
+  } catch (e) { renderPush(); }
+}
+$("enabled").onchange = e => { ME.enabled = e.target.checked; saveMe(); scheduleSync(); };
+$("topic").onchange = e => {
+  const t = e.target.value.trim();
+  if (!/^[A-Za-z0-9_-]{6,64}$/.test(t)) { pstate = "error"; perr = "emnet må kun have bogstaver, tal, - og _ (6–64 tegn)"; return renderPush(); }
+  ME.topic = t; saveMe(); scheduleSync();
+};
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText(ME.topic); $("copy").textContent = "Kopieret"; }
+  catch (e) { $("topic").select(); }
+  setTimeout(() => $("copy").textContent = "Kopiér", 1500);
+};
+$("testBtn").onclick = async () => {
+  try {
+    const r = await fetch(`/api/user/${ME.id}/test`, { method: "POST" });
+    if (!r.ok) throw new Error((await r.json()).error || r.status);
+    pstate = "test";
+  } catch (e) { pstate = "error"; perr = e.message; }
+  renderPush();
+};
 $("seg").onclick = e => { if (e.target.dataset.v) { F.status = e.target.dataset.v; save(); } };
 document.querySelectorAll(".stepper button").forEach(b => b.onclick = () => {
   const k = b.dataset.k, d = +b.dataset.d;
@@ -352,7 +363,7 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
-render(); load();
+render(); load(); initUser();
 </script>
 </body>
 </html>

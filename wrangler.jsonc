@@ -1,0 +1,11 @@
+{
+  "name": "boligvagt",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-11-01",
+  // Appens filer serveres fra public/. /api/* rammer workeren.
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  // Tjek Kereby hvert 5. minut
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "kv_namespaces": [{ "binding": "KV", "id": "ce8def8aa9174644863caa1645369c71" }],
+  "observability": { "enabled": true }
+}
